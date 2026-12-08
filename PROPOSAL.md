@@ -32,7 +32,7 @@ The agent processes the submitted information and compares lost item reports wit
 The agent displays the most relevant matching items and provides their available details. If no suitable match is found, the report remains available for future matching
 ### Diagram
 
-'''mermaid
+~~~mermaid
 flowchart TD
     A[Start] --> B[Receive Lost or Found Item Report]
     B --> C[Validate and Process Input]
@@ -43,8 +43,7 @@ flowchart TD
     F -->|No| H[Store Report for Future Matching]
     G --> I[End]
     H --> I
-    '''
-
+~
 ## Tools and Libraries
 
 | Need              | What we will use                        |
