@@ -11,10 +11,13 @@
 | Asma Asghar | 24014119-245 | https://github.com/Asma-Asghar |
 
 ## Idea
+One sentence: Research Paper Assistant is an intelligent AI agent that searches, analyzes, ranks, and summarizes academic research papers according to the user’s selected research topic.
 
-**One sentence:** [What does your agent do?]
+Who uses it and why: University students, researchers, and teachers can use Research Paper Assistant to discover relevant academic papers for assignments, projects, and research. Finding useful research papers manually is time-consuming, especially when dealing with a large number of publications. Our agent simplifies this process by automatically collecting papers, identifying relevant results, removing duplicates, and generating concise summaries to help users understand research more efficiently.
 
-**Who uses it and why:** [Who has this problem, and what is painful about it today? Two or three sentences.]
+
+
+
 
 ## Agent Design
 
