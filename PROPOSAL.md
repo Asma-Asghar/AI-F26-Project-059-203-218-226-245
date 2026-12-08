@@ -22,25 +22,27 @@
 
 ## Agent Design
 
-**What it perceives (input):** [Where does it get information? A website, files, an API, the user?]
+*What it perceives (input):*
+FindMate receives lost and found item reports from university students and staff. The input includes item name, category, description, color, location, and date.
 
-**How it decides:** [Rules, calculations, a model, a search? Be specific.]
+*How it decides (processing):*
+The agent processes the submitted information and compares lost item reports with found item reports. It uses keyword matching and similarity scoring to identify and rank possible matches based on item descriptions, categories, locations, and dates.
 
-**What it does (output / action):** [What does it produce or change?]
-
+*What it does (output):*
+The agent displays the most relevant matching items and provides their available details. If no suitable match is found, the report remains available for future matching
 ### Diagram
 
-<!-- Replace this starter with your own flowchart (steps and decisions). One clear flowchart is enough. -->
-
-```mermaid
+mermaid
 flowchart TD
-    A["User starts the agent"] --> B["Perceive: fetch data from website / API / files"]
-    B --> C{"Decide: condition or rule?"}
-    C -- "Yes" --> D["Act: take action A"]
-    C -- "No" --> E["Act: take action B"]
-    D --> F["Show / save result"]
-    E --> F
-```
+    A[Start] --> B[Receive Lost or Found Item Report]
+    B --> C[Validate and Process Input]
+    C --> D[Search Existing Item Reports]
+    D --> E[Calculate Similarity Scores]
+    E --> F{Match Found?}
+    F -->|Yes| G[Rank and Display Matches]
+    F -->|No| H[Store Report for Future Matching]
+    G --> I[End]
+    H --> I
 
 ## Tools and Libraries
 
