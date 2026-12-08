@@ -12,9 +12,11 @@
 
 ## Idea
 
-**One sentence:** [What does your agent do?]
+One sentence: FindMate is an intelligent agent that matches lost items with found items using a rule-based matching algorithm.
 
-**Who uses it and why:** [Who has this problem, and what is painful about it today? Two or three sentences.]
+Who uses it and why: University students and staff can use FindMate to recover lost belongings such as books, keys, wallets and bags. Currently, finding lost items through notices and messages is time-consuming. FindMate simplifies this process by identifying and ranking possible matches automatically.
+
+
 
 ## Agent Design
 
