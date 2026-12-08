@@ -11,10 +11,11 @@
 | Asma Asghar | 24014119-245 | https://github.com/Asma-Asghar |
 
 ## Idea
+One sentence: Research Paper Assistant is an intelligent AI agent that searches, analyzes, ranks, and summarizes academic research papers according to the user’s selected research topic.
 
-One sentence: FindMate is an intelligent agent that matches lost items with found items using a rule-based matching algorithm.
+Who uses it and why: University students, researchers, and teachers can use Research Paper Assistant to discover relevant academic papers for assignments, projects, and research. Finding useful research papers manually is time-consuming, especially when dealing with a large number of publications. Our agent simplifies this process by automatically collecting papers, identifying relevant results, removing duplicates, and generating concise summaries to help users understand research more efficiently.
 
-Who uses it and why: University students and staff can use FindMate to recover lost belongings such as books, keys, wallets and bags. Currently, finding lost items through notices and messages is time-consuming. FindMate simplifies this process by identifying and ranking possible matches automatically.
+
 
 
 
