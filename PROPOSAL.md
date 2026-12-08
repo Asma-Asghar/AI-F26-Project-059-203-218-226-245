@@ -45,17 +45,20 @@ flowchart TD
     H --> I
 ~~~
 ## Tools and Libraries
+
 | Need | What we will use |
-| ---------------- | ---------------- |
-| [Getting data] | Python requests, manual input form |
-| [Processing] | Pandas, NumPy |
-| [Decision making] | Rule-based matching + similarity score, OpenRouter |
-| [Output] | Terminal, CSV file |
+| --- | --- |
+| Getting data | Manual user input, CSV files |
+| Processing | Python, Pandas, NumPy |
+| Decision making | Rule-based matching and similarity scoring |
+| Output | Terminal, CSV files |
 
 **How to run it:**
+
+```bash
 pip install -r requirements.txt
 python main.py
-
+```
 ## Constraints Check
 
 - [x] Runs from a Python script on a local computer
@@ -66,18 +69,19 @@ python main.py
 
 ## Plan
 
-| Milestone | Goal                                              | Owner    |
-| --------- | ------------------------------------------------- | -------- |
-| 1         | [Smallest version that runs end to end]           | [Name]   |
-| 2         | [Main feature]                                    | [Name]   |
-| 3         | [Second feature or polish]                        | [Name]   |
-| 4         | [README, testing on a fresh clone, demo practice] | Everyone |
+| Milestone | Goal | Owner |
+| --- | --- | --- |
+| 1 | Develop lost and found item reporting and CSV data storage | Abdullah Subhani, Abdul Rehman |
+| 2 | Implement rule-based matching and similarity scoring | Umair Bajwa |
+| 3 | Implement ranked results, input validation and improve the interface | Sufyan Ashraf, Asma Asghar |
+| 4 | Complete README, test on a fresh clone and practice the final demo | Everyone |
 
 ## Risks
 
-| What could go wrong                     | What we will do about it                      |
-| --------------------------------------- | --------------------------------------------- |
-| [e.g. the website changes or blocks us] | [e.g. save sample pages locally to demo from] |
-| [e.g. we run out of time]               | [e.g. we will cut feature X first]            |
-
-
+| What could go wrong | What we will do about it |
+| --- | --- |
+| Incomplete or incorrect item details | Validate user input and require essential fields |
+| Incorrect item matches | Improve similarity scoring and test with sample reports |
+| Data loss | Maintain backups of CSV files |
+| Limited development time | Prioritize core matching features and postpone optional features |
+| Integration issues | Test each module before combining the code |
