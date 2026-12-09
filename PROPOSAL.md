@@ -45,23 +45,24 @@ flowchart TD
     H --> I
 ~~~
 ## Tools and Libraries
+| Need | What we will use |
+| ---------------- | ---------------- |
+| [Getting data] | Python requests, manual input form |
+| [Processing] | Pandas, NumPy |
+| [Decision making] | Rule-based matching + similarity score, OpenRouter |
+| [Output] | Terminal, CSV file |
 
-| Need              | What we will use                        |
-| ----------------- | --------------------------------------- |
-| [Getting data]    | [e.g. requests, BeautifulSoup]          |
-| [Processing]      | [e.g. Pandas, NumPy]                    |
-| [Decision making] | [e.g. rules, a local model, OpenRouter] |
-| [Output]          | [e.g. terminal, a file, Pygame window]  |
-
-**How to run it:** [The exact commands someone would type after cloning, for example `pip install -r requirements.txt` then `python main.py`.]
+**How to run it:**
+pip install -r requirements.txt
+python main.py
 
 ## Constraints Check
 
-- [ ] Runs from a Python script on a local computer
-- [ ] Does not use n8n, Zapier, GitHub Actions or a hosting service
-- [ ] Setup steps will be in the README and `requirements.txt` is included
-- [ ] No API keys are committed (`.env` is in `.gitignore`, `.env.example` is included)
-- [ ] Can be shown working in about five minutes
+- [x] Runs from a Python script on a local computer
+- [x] Does not use n8n, Zapier, GitHub Actions or a hosting service
+- [x] Setup steps will be in the README and `requirements.txt` is included
+- [x] No API keys are committed (`.env` is in `.gitignore`, `.env.example` is included)
+- [x] Can be shown working in about five minutes
 
 ## Plan
 
