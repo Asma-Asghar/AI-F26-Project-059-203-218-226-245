@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+data/*.csv
+data/settings.json
+data/images/*
+!data/images/.gitkeep
+*.log
+.env
+.env.*
+!.env.example
