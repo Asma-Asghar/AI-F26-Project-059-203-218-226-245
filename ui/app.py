@@ -13,6 +13,7 @@ from typing import Any
 import customtkinter as ctk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
+from matplotlib.ticker import MaxNLocator
 import pandas as pd
 from PIL import Image
 
@@ -22,7 +23,7 @@ from matcher import match_strength
 from storage import CSVStorage, DuplicateReportError, StorageError
 from ui.components.cards import EMERALD, FOREST, MUTED, card, pill, section_title, similarity_ring
 from ui.pages import PAGE_NAV_ITEMS
-from validators import ValidationError, validate_report
+from validators import ValidationError, normalize_text, validate_report
 
 
 DEEP_EMERALD = "#08754D"
@@ -47,6 +48,40 @@ def weekly_report_counts(reports: list[dict[str, str]], days: list[date]) -> lis
     series = pd.to_datetime([row["date"] for row in reports], errors="coerce").date
     counts = pd.Series(series).value_counts().to_dict()
     return [int(counts.get(day, 0)) for day in days]
+
+
+def canonical_category(category: str) -> str:
+    """Map a category to the configured label or return Other."""
+    normalized = normalize_text(category)
+    if not normalized:
+        return "Other"
+    for configured in CATEGORIES:
+        if normalize_text(configured) == normalized:
+            return configured
+    return "Other"
+
+
+def canonical_location(location: str) -> str:
+    """Return a stable, case-insensitive location grouping key."""
+    return normalize_text(location)
+
+
+def analytics_summary(lost: list[dict[str, str]], found: list[dict[str, str]],
+                     matches: list[dict[str, str]] | None = None) -> dict[str, int]:
+    """Calculate counts using unique resolved lost reports as the resolved cases."""
+    del found, matches
+    resolved_ids = {
+        row["id"] for row in lost
+        if row["id"] and row["status"].strip().casefold() == "resolved"
+    }
+    total = len(lost)
+    resolved = len(resolved_ids)
+    rate = round(resolved / total * 100) if total else 0
+    return {
+        "lost": total,
+        "resolved": resolved,
+        "rate": rate,
+    }
 
 
 class FindMateApp(ctk.CTk):
@@ -322,16 +357,10 @@ class FindMateApp(ctk.CTk):
                 self.storage.list_reports("lost") + self.storage.list_reports("found"))
 
     def _resolved_case_count(self, matches: list[dict[str, str]] | None = None) -> int:
-        rows = matches if matches is not None else self.storage.list_matches()
-        resolved_matches = [row for row in rows if row["status"] == "resolved"]
-        paired_ids = {
-            report_id for row in resolved_matches for report_id in (row["lost_id"], row["found_id"])
-        }
-        standalone = {
-            report["id"] for kind in ("lost", "found") for report in self.storage.list_reports(kind)
-            if report["status"] == "resolved" and report["id"] not in paired_ids
-        }
-        return len(resolved_matches) + len(standalone)
+        del matches
+        lost = self.storage.list_reports("lost")
+        found = self.storage.list_reports("found")
+        return analytics_summary(lost, found)["resolved"]
 
     def _metric(self, parent, title: str, value: str, note: str, accent: str) -> None:
         if accent == LOST_GREEN:
@@ -364,9 +393,12 @@ class FindMateApp(ctk.CTk):
         lost = self.storage.list_reports("lost")
         found = self.storage.list_reports("found")
         matches = self.storage.list_matches()
-        resolved = self._resolved_case_count(matches)
-        total_cases = max(len(matches), resolved)
-        resolved_pct = round(resolved / total_cases * 100) if total_cases else 0
+        lost_by_id = {row["id"]: row for row in lost}
+        found_by_id = {row["id"]: row for row in found}
+        summary = analytics_summary(lost, found, matches)
+        resolved = summary["resolved"]
+        resolved_pct = summary["rate"]
+        total_cases = len(lost)
         banner = ctk.CTkFrame(self.page_body, corner_radius=24,
                               fg_color=("#DDF1E0", "#1F3A2C"), height=132)
         banner.pack(fill="x", padx=5, pady=(2, 14))
@@ -389,7 +421,7 @@ class FindMateApp(ctk.CTk):
         self._metric(metrics, "FOUND REPORTS", str(len(found)), "Items waiting to reconnect", FOUND_GREEN)
         self._metric(metrics, "POTENTIAL MATCHES", str(sum(row["status"] == "suggested" for row in matches)),
                      "Ranked candidates", EMERALD)
-        self._metric(metrics, "RESOLVED CASES", str(resolved), f"{resolved_pct}% of recorded matches", "#B17A3A")
+        self._metric(metrics, "RESOLVED CASES", str(resolved), f"{resolved_pct}% of lost reports", "#B17A3A")
 
         lower = ctk.CTkFrame(self.page_body, fg_color="transparent")
         lower.pack(fill="x", pady=(3, 5))
@@ -409,7 +441,7 @@ class FindMateApp(ctk.CTk):
         ctk.CTkLabel(chart_title, text="Reporting rhythm", font=ctk.CTkFont(size=14, weight="bold")).pack(side="left")
         ctk.CTkLabel(chart_title, text="LAST 7 DAYS", text_color=MUTED,
                      font=ctk.CTkFont(size=9, weight="bold")).pack(side="right")
-        self._draw_weekly(activity)
+        self._draw_weekly(activity, lost + found)
 
         lower_panels = ctk.CTkFrame(self.page_body, fg_color="transparent")
         lower_panels.pack(fill="x", pady=(5, 2))
@@ -424,8 +456,8 @@ class FindMateApp(ctk.CTk):
                       fg_color=("#E7F2E8", DARK_HOVER), text_color=EMERALD,
                       command=lambda: self._build_shell("Matching Center")).pack(side="right")
         for item in sorted(matches, key=lambda row: row["updated_at"], reverse=True)[:3]:
-            lost_item = self.storage.get_report("lost", item["lost_id"])
-            found_item = self.storage.get_report("found", item["found_id"])
+            lost_item = lost_by_id.get(item["lost_id"])
+            found_item = found_by_id.get(item["found_id"])
             if not lost_item or not found_item:
                 continue
             row = ctk.CTkFrame(recent, corner_radius=13, fg_color=("#F7FAF5", "#20362A"))
@@ -452,9 +484,9 @@ class FindMateApp(ctk.CTk):
         ctk.CTkLabel(timeline, text="Recent activity", font=ctk.CTkFont(size=14, weight="bold")).pack(
             anchor="w", padx=17, pady=(14, 5))
         activity_rows = [
-            {"kind": kind, **item}
-            for kind in ("lost", "found")
-            for item in self.storage.list_reports(kind)
+            {"kind": "lost", **item} for item in lost
+        ] + [
+            {"kind": "found", **item} for item in found
         ]
         activity_rows.sort(key=lambda item: item["updated_at"], reverse=True)
         for item in activity_rows[:4]:
@@ -496,13 +528,20 @@ class FindMateApp(ctk.CTk):
         axis.set(aspect="equal")
         self._attach_figure(parent, figure, height=170)
 
-    def _draw_weekly(self, parent) -> None:
-        reports = self._reports()
+    def _draw_weekly(self, parent, reports: list[dict[str, str]] | None = None) -> None:
+        reports = reports if reports is not None else self._reports()
         today = date.today()
         dates = [today - timedelta(days=6 - index) for index in range(7)]
         counts = weekly_report_counts(reports, dates)
         figure = Figure(figsize=(4.3, 1.8), dpi=100, facecolor="none")
         axis = figure.add_subplot(111)
+        if not any(counts):
+            axis.text(.5, .5, "No reports in the last 7 days",
+                      ha="center", va="center", transform=axis.transAxes,
+                      fontsize=10, color=self._chart_text())
+            axis.set_axis_off()
+            self._attach_figure(parent, figure, height=170)
+            return
         smooth_x, smooth_y = [], []
         for index in range(len(counts) - 1):
             p0 = counts[max(0, index - 1)]
@@ -524,8 +563,13 @@ class FindMateApp(ctk.CTk):
         axis.scatter(range(7), counts, color=EMERALD, edgecolors=self._chart_surface(),
                      linewidths=1.5, s=30, zorder=3)
         axis.fill_between(smooth_x, smooth_y, color=EMERALD, alpha=.13)
+        for index, count in enumerate(counts):
+            axis.annotate(str(count), (index, count), xytext=(0, 7),
+                          textcoords="offset points", ha="center", va="bottom",
+                          fontsize=8, color=self._chart_text())
         axis.set_xticks(range(7), [day.strftime("%a") for day in dates])
-        axis.set_ylim(bottom=0)
+        axis.set_ylim(bottom=0, top=max(max(counts, default=1), 1) * 1.25)
+        axis.yaxis.set_major_locator(MaxNLocator(nbins=5, integer=True))
         axis.spines[["top", "right", "left"]].set_visible(False)
         axis.spines["bottom"].set_color(LIGHT_BORDER)
         axis.set_facecolor(self._chart_surface())
@@ -1223,9 +1267,33 @@ class FindMateApp(ctk.CTk):
             self._empty_state("No match history yet", "Submitted reports will appear here when the agent finds candidates.",
                               "Open matching center", lambda: self._build_shell("Matching Center"))
             return
-        for item in sorted(rows, key=lambda row: row["updated_at"], reverse=True):
-            lost = self.storage.get_report("lost", item["lost_id"])
-            found = self.storage.get_report("found", item["found_id"])
+
+        lost_by_id = {row["id"]: row for row in self.storage.list_reports("lost")}
+        found_by_id = {row["id"]: row for row in self.storage.list_reports("found")}
+        valid_rows = []
+        orphaned_rows = []
+        for item in rows:
+            lost = lost_by_id.get(item["lost_id"])
+            found = found_by_id.get(item["found_id"])
+            if lost and found:
+                valid_rows.append((item, lost, found))
+            else:
+                orphaned_rows.append(item)
+
+        if orphaned_rows:
+            ctk.CTkLabel(
+                self.page_body,
+                text=f"{len(orphaned_rows)} stale history record(s) reference deleted reports.",
+                text_color="#C24153",
+                font=ctk.CTkFont(size=10),
+            ).pack(anchor="w", padx=8, pady=(0, 7))
+
+        if not valid_rows:
+            ctk.CTkLabel(self.page_body, text="No readable match history is available.",
+                         text_color=MUTED).pack(anchor="w", padx=8, pady=12)
+            return
+
+        for item, lost, found in sorted(valid_rows, key=lambda values: values[0]["updated_at"], reverse=True):
             if not lost or not found:
                 continue
             box = card(self.page_body)
@@ -1234,13 +1302,31 @@ class FindMateApp(ctk.CTk):
                          font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=16, pady=(13, 4))
             try:
                 factors = json.loads(item["factors"])
-                summary = " · ".join(f"{key}: {value * 100:.0f}%" for key, value in factors.items())
-            except json.JSONDecodeError:
+                if not isinstance(factors, dict):
+                    raise TypeError
+                summary_parts = []
+                for key, value in factors.items():
+                    percentage = float(value) * 100
+                    if 0 <= percentage <= 100:
+                        summary_parts.append(f"{key}: {percentage:.0f}%")
+                summary = " · ".join(summary_parts) if summary_parts else "Factor breakdown unavailable."
+            except (json.JSONDecodeError, TypeError, ValueError):
                 summary = "Factor breakdown unavailable."
+            try:
+                score = float(item["score"])
+                score_text = f"{score:.1f}%"
+            except (TypeError, ValueError):
+                score = 0.0
+                score_text = "Score unavailable"
             line = ctk.CTkFrame(box, fg_color="transparent")
             line.pack(fill="x", padx=16, pady=(3, 12))
-            pill(line, f"{float(item['score']):.1f}% · {match_strength(float(item['score']))}",
-                 "#DDF0E1" if float(item["score"]) >= 70 else "#EAF0E3").pack(side="left")
+            score_label = (
+                f"{score_text} · {match_strength(score)}"
+                if score_text != "Score unavailable"
+                else score_text
+            )
+            pill(line, score_label,
+                 "#DDF0E1" if score >= 70 else "#EAF0E3").pack(side="left")
             pill(line, item["status"].title(), "#DDF0E1" if item["status"] == "confirmed" else "#EAF0E3").pack(
                 side="left", padx=8)
             ctk.CTkLabel(line, text=item["updated_at"][:10], text_color=MUTED,
@@ -1251,16 +1337,17 @@ class FindMateApp(ctk.CTk):
     def _page_analytics(self) -> None:
         lost, found = self.storage.list_reports("lost"), self.storage.list_reports("found")
         matches = self.storage.list_matches()
-        resolved = self._resolved_case_count(matches)
+        summary = analytics_summary(lost, found, matches)
+        resolved = summary["resolved"]
+        resolved_rate = summary["rate"]
         self._section("Campus insights", "A live view of reports stored on this device — no fabricated or remote statistics.")
         top = ctk.CTkFrame(self.page_body, fg_color="transparent")
         top.pack(fill="x")
         self._metric(top, "LOST", str(len(lost)), "Reports received", LOST_GREEN)
         self._metric(top, "FOUND", str(len(found)), "Items reported", FOUND_GREEN)
         self._metric(top, "RESOLVED", str(resolved), "Confirmed return cases", EMERALD)
-        denominator = max(len(matches), resolved)
-        self._metric(top, "RESOLUTION RATE", f"{round(resolved / denominator * 100) if denominator else 0}%",
-                     f"Of {denominator} recorded cases", "#B17A3A")
+        self._metric(top, "RESOLUTION RATE", f"{resolved_rate}%",
+                     f"{resolved} resolved of {len(lost)} lost reports", "#B17A3A")
         panels = ctk.CTkFrame(self.page_body, fg_color="transparent")
         panels.pack(fill="x", pady=10)
         compare = card(panels)
@@ -1272,7 +1359,7 @@ class FindMateApp(ctk.CTk):
         categories.pack(side="left", fill="both", expand=True, padx=5)
         ctk.CTkLabel(categories, text="Category distribution", font=ctk.CTkFont(size=14, weight="bold")).pack(
             anchor="w", padx=16, pady=(14, 0))
-        counts = Counter(row["category"] for row in lost + found)
+        counts = Counter(canonical_category(row["category"]) for row in lost + found)
         self._draw_category_chart(categories, counts)
         bottom = ctk.CTkFrame(self.page_body, fg_color="transparent")
         bottom.pack(fill="x", pady=4)
@@ -1280,18 +1367,22 @@ class FindMateApp(ctk.CTk):
         weekly.pack(side="left", fill="both", expand=True, padx=5)
         ctk.CTkLabel(weekly, text="Weekly reporting trend", font=ctk.CTkFont(size=14, weight="bold")).pack(
             anchor="w", padx=16, pady=(14, 0))
-        self._draw_weekly(weekly)
+        self._draw_weekly(weekly, lost + found)
         places = card(bottom)
         places.pack(side="left", fill="both", expand=True, padx=5)
         ctk.CTkLabel(places, text="Most reported locations", font=ctk.CTkFont(size=14, weight="bold")).pack(
             anchor="w", padx=16, pady=(14, 6))
-        location_counts = Counter(row["location"] for row in lost)
+        location_counts = Counter(
+            canonical_location(row["location"])
+            for row in lost + found
+            if canonical_location(row["location"])
+        )
         if location_counts:
             for place, amount in location_counts.most_common(5):
-                ctk.CTkLabel(places, text=f"◦  {place}  ·  {amount}", text_color=MUTED,
+                ctk.CTkLabel(places, text=f"◦  {place.title()}  ·  {amount}", text_color=MUTED,
                              font=ctk.CTkFont(size=11)).pack(anchor="w", padx=16, pady=4)
         else:
-            ctk.CTkLabel(places, text="Location insights will appear with lost reports.",
+            ctk.CTkLabel(places, text="Location insights will appear with lost or found reports.",
                          text_color=MUTED).pack(anchor="w", padx=16, pady=12)
         ctk.CTkLabel(places, text="Trends are descriptive, not predictive.", text_color=MUTED,
                      font=ctk.CTkFont(size=9)).pack(anchor="w", padx=16, pady=(7, 13))
@@ -1299,8 +1390,11 @@ class FindMateApp(ctk.CTk):
     def _draw_bar(self, parent, labels, values, colors) -> None:
         figure = Figure(figsize=(3.8, 2.2), dpi=100, facecolor="none")
         axis = figure.add_subplot(111)
-        axis.bar(labels, values, color=colors, width=.46, edgecolor="none")
+        bars = axis.bar(labels, values, color=colors, width=.46, edgecolor="none")
+        axis.bar_label(bars, labels=[str(value) for value in values], padding=3,
+                       fontsize=9, color=self._chart_text())
         axis.set_ylim(bottom=0, top=max(values + [1]) * 1.2)
+        axis.yaxis.set_major_locator(MaxNLocator(integer=True))
         axis.spines[["top", "right", "left"]].set_visible(False)
         axis.spines["bottom"].set_color(LIGHT_BORDER)
         axis.set_facecolor(self._chart_surface())
@@ -1315,9 +1409,27 @@ class FindMateApp(ctk.CTk):
         axis = figure.add_subplot(111)
         if counts:
             colors = ["#13845B", "#4B8F61", "#83AF76", "#B5CE9B", "#D2A66C", "#416D51", "#A9C798"]
-            axis.pie(list(counts.values()), labels=list(counts.keys()), colors=colors,
-                     startangle=90, wedgeprops={"width": .36, "edgecolor": self._chart_surface()},
-                     textprops={"fontsize": 8, "color": self._chart_text()})
+            _, _, percentage_labels = axis.pie(
+                list(counts.values()),
+                labels=list(counts.keys()),
+                colors=colors,
+                startangle=90,
+                wedgeprops={"width": .36, "edgecolor": self._chart_surface()},
+                autopct=lambda percentage: f"{percentage:.0f}% " if percentage >= 5 else "",
+                pctdistance=.72,
+                labeldistance=1.12,
+                textprops={"fontsize": 8, "color": self._chart_text()},
+            )
+            for percentage_label in percentage_labels:
+                percentage_label.set_fontsize(9)
+                percentage_label.set_fontweight("bold")
+                percentage_label.set_color(self._chart_text())
+                percentage_label.set_bbox({
+                    "boxstyle": "round,pad=0.15",
+                    "facecolor": self._chart_surface(),
+                    "edgecolor": "none",
+                    "alpha": .88,
+                })
         else:
             axis.text(.5, .5, "No category data yet", ha="center", va="center",
                       color=self._chart_text(), fontsize=10)

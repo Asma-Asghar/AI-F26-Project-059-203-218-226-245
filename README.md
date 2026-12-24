@@ -66,6 +66,15 @@ The app stores records in `data/lost_reports.csv`, `data/found_reports.csv`, and
 
 Missing CSV files are created automatically. Invalid CSV headers or malformed content raise a visible storage error instead of silently overwriting the user's file.
 
+## Analytics and match history
+
+- Resolution rate is `unique lost reports with resolved status / total lost reports × 100`.
+- A zero lost-report count produces a resolution rate of `0%`.
+- The Dashboard and Analytics page use the same lost-report summary.
+- The weekly chart covers the most recent seven calendar days and counts reports by their report date.
+- Daily, category, and lost-versus-found values are integer report counts. Categories and locations are normalized for chart grouping.
+- Match History rereads the CSV-backed pairs and clearly identifies stale records that reference deleted reports.
+
 ## Project structure
 
 ```text

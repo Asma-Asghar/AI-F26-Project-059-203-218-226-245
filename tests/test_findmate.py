@@ -12,7 +12,13 @@ from config import REPORT_FIELDS
 from matcher import date_similarity, jaccard_similarity, rank_matches, score_reports
 from storage import CSVStorage, DuplicateReportError, StorageError
 from ui.components.cards import card
-from ui.app import FindMateApp, weekly_report_counts
+from ui.app import (
+    FindMateApp,
+    analytics_summary,
+    canonical_category,
+    canonical_location,
+    weekly_report_counts,
+)
 from validators import ValidationError, validate_report
 
 
@@ -85,6 +91,37 @@ class MatchingTests(unittest.TestCase):
         )
         self.assertEqual(counts, [0, 2, 0])
         self.assertEqual(weekly_report_counts([], [date(2026, 12, 10)]), [0])
+
+
+class AnalyticsTests(unittest.TestCase):
+    def test_empty_weekly_window_has_zero_for_every_day(self):
+        days = [date(2026, 12, day) for day in range(18, 25)]
+        self.assertEqual(weekly_report_counts([], days), [0] * 7)
+
+    def test_resolution_rate_uses_unique_resolved_lost_reports(self):
+        lost = [
+            {**report(id="lost-1"), "status": "resolved"},
+            {**report(id="lost-2"), "status": "open"},
+            {**report(id="lost-3"), "status": "resolved"},
+        ]
+        summary = analytics_summary(lost, [], [])
+        self.assertEqual(summary["lost"], 3)
+        self.assertEqual(summary["resolved"], 2)
+        self.assertEqual(summary["rate"], 67)
+
+    def test_resolution_rate_is_zero_with_no_lost_reports(self):
+        self.assertEqual(
+            analytics_summary([], [], []),
+            {"lost": 0, "resolved": 0, "rate": 0},
+        )
+
+    def test_category_and_location_normalization(self):
+        self.assertEqual(canonical_category(" electronics "), "Electronics")
+        self.assertEqual(canonical_category("unknown category"), "Other")
+        self.assertEqual(
+            canonical_location("  Central   Library, SECOND floor "),
+            "central library second floor",
+        )
 
 
 class UITests(unittest.TestCase):
