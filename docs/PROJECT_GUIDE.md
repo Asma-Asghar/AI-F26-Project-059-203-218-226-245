@@ -31,7 +31,7 @@ python -m unittest discover -v
 - **Matching center:** compatible report selection, a visible scan state, ranked candidates, side-by-side details, a circular score display, weighted factor contribution bars, strength labels, and confirm/reject actions.
 - **My reports:** filter by report kind and status; edit, resolve, or delete an entry with confirmation.
 - **Match history:** suggested, confirmed, rejected, and resolved candidate records with dates and factor data; CSV export.
-- **Analytics:** actual local report counts, categories, weekly dates, most common lost locations, and resolution statistics.
+- **Analytics:** actual local report counts, categories, weekly dates, normalized locations, and resolution statistics.
 - **Settings and About:** persisted light/dark theme, configurable threshold, report export, confirmed demo reset, proposal-based team information, algorithm explanation, and technologies.
 - **CLI:** interactive report submission, browsing, match-history viewing, and CSV export.
 
@@ -94,6 +94,20 @@ Text factors tokenize normalized words and compute Jaccard overlap; a character 
 | `data/images/` | Locally copied photos with unique file names |
 
 If a data file is absent, storage initialization creates it with its expected header. Incorrect headers and malformed rows raise explicit storage errors; the file is retained for recovery. Runtime records are excluded from Git. Back up `data/` manually when needed.
+
+## Analytics and match history
+
+The Dashboard and Analytics page share the following definition:
+
+```text
+resolution rate = unique resolved lost reports / total lost reports × 100
+```
+
+If there are no lost reports, the rate is `0%`. Resolved counts are unique lost-report IDs so that multiple match rows cannot inflate the value.
+
+The weekly reporting trend uses report dates for today and the previous six calendar days. Missing and invalid dates contribute zero; chart labels remain integer report counts. Category values are matched to configured labels, with unknown values grouped as `Other`. Location values are normalized for counting and displayed as the grouped location.
+
+Match History renders only readable lost/found pairs and warns when stale rows reference deleted reports. Factor JSON and malformed scores are handled safely, and an export is still available for valid CSV history. Page rebuilds reread CSV data so report, resolution, deletion, and match changes appear when the page is reopened.
 
 ## Folder map
 
